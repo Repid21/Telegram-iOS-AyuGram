@@ -39,6 +39,7 @@ def main() -> None:
         "apply_ayu_story_ghost.py",
         "apply_ayu_deleted_forward.py",
         "apply_ayu_network.py",
+        "apply_ayu_media_expiry.py",
     )
     for name in patchers:
         py_compile.compile(str(workspace / name), doraise=True)
@@ -74,6 +75,8 @@ def main() -> None:
     run(sys.executable, str(workspace / "apply_ayu_deleted_forward.py"), str(telegram))
     run(sys.executable, str(workspace / "apply_ayu_network.py"), str(telegram))
     run(sys.executable, str(workspace / "apply_ayu_network.py"), str(telegram))
+    run(sys.executable, str(workspace / "apply_ayu_media_expiry.py"), str(telegram))
+    run(sys.executable, str(workspace / "apply_ayu_media_expiry.py"), str(telegram))
 
     print("=== Verify network enhancements ===", flush=True)
     for relative in (
@@ -94,6 +97,19 @@ def main() -> None:
     profile = (telegram / "submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoProfileItems.swift").read_text(encoding="utf-8")
     require("AyuNetworkSettings.enabled(.showUserId)" in profile and "Дата регистрации" not in profile, "profile ID row missing or old date remains")
     require("user.id.id._internalGetInt64Value()" in profile, "wrong ID format")
+
+    print("=== Verify finite media expiry ===", flush=True)
+    for relative in (
+        "submodules/TelegramCore/Sources/State/ManagedAutoremoveMessageOperations.swift",
+        "submodules/TelegramCore/Sources/TelegramEngine/Messages/MarkMessageContentAsConsumedInteractively.swift",
+        "submodules/TelegramCore/Sources/State/AccountStateManagementUtils.swift",
+        "submodules/TelegramUI/Sources/ChatInterfaceStateContextMenus.swift",
+        "submodules/GalleryUI/Sources/SecretMediaPreviewController.swift",
+    ):
+        require((telegram / relative).read_text(encoding="utf-8").count("AYU_MEDIA_EXPIRY_v1") == 1, f"media expiry overlay missing/duplicated: {relative}")
+    expiry = (telegram / "submodules/TelegramCore/Sources/State/ManagedAutoremoveMessageOperations.swift").read_text(encoding="utf-8")
+    require("AyuRuntimeSettings.markDeletedMessageIds([message.id])" in expiry, "expired marker missing")
+    require("ttl != viewOnceTimeout" in expiry and "Namespaces.Peer.SecretChat" in expiry, "expiry scope guard missing")
 
     print("=== Verify native settings ===", flush=True)
     settings = (telegram / "submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoSettingsItems.swift").read_text(encoding="utf-8")
