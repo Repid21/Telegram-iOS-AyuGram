@@ -6,7 +6,7 @@ import MtProtoKit
 
 // AYU_NETWORK_TOOLS_v1: local, opt-in network settings; never change server limits.
 public enum AyuNetworkOption: String {
-    case fastDownload, fastUpload, browserAdBlock, autoProxy, skipVPN, registrationDate
+    case fastDownload, fastUpload, browserAdBlock, autoProxy, skipVPN, showUserId
 }
 
 public enum AyuNetworkSettings {
@@ -14,7 +14,7 @@ public enum AyuNetworkSettings {
     public static func enabled(_ option: AyuNetworkOption) -> Bool {
         let defaults = UserDefaults.standard
         let key = prefix + option.rawValue
-        return defaults.object(forKey: key) == nil ? (option == .skipVPN || option == .registrationDate) : defaults.bool(forKey: key)
+        return defaults.object(forKey: key) == nil ? (option == .skipVPN || option == .showUserId) : defaults.bool(forKey: key)
     }
 
     public static func set(_ option: AyuNetworkOption, _ value: Bool) {
@@ -62,16 +62,6 @@ public enum AyuNetworkSettings {
         }
     }
 
-    public static func registrationMonth(_ raw: String?) -> String? {
-        guard let raw else { return nil }
-        let fields = raw.split(separator: ".")
-        guard fields.count == 2, let month = Int(fields[0]), let year = Int(fields[1]),
-              (1 ... 12).contains(month), (2013 ... Calendar.current.component(.year, from: Date())).contains(year) else {
-            return nil
-        }
-        let months = ["Январь", "Февраль", "Март", "Апрель", "Май", "Июнь", "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"]
-        return "\(months[month - 1]) \(year)"
-    }
 }
 
 private func ayuProxyCandidates(_ text: String) -> [ProxyServerSettings] {

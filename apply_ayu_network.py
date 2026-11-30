@@ -117,15 +117,14 @@ def settings(s):
         }""", "navigation")
 
 def profile(s):
-    # Registration month comes from Telegram's own peerSettings, no ID guessing
-    # and no external lookup of the user's contacts.
     anchor = "        if let phone = user.phone ?? ayuCachedProfile.phone {\n"
-    return once(s, anchor, """        // AYU_NETWORK_TOOLS_v1: Telegram only exposes month/year for some users.
-        if AyuNetworkSettings.enabled(.registrationDate), user.botInfo == nil {
-            let registration = AyuNetworkSettings.registrationMonth((data.cachedData as? CachedUserData)?.peerStatusSettings?.registrationDate)
+    return once(s, anchor, """        // AYU_NETWORK_TOOLS_v1: raw Telegram user ID, not packed PeerId.
+        if AyuNetworkSettings.enabled(.showUserId) {
+            let ayuUserId = String(user.id.id._internalGetInt64Value())
             items[currentPeerInfoSection]!.append(PeerInfoScreenLabeledValueItem(
-                id: 3019, label: "Дата регистрации", text: registration ?? "Нет данных от Telegram",
-                textColor: .primary, action: nil, longTapAction: nil, contextAction: nil,
+                id: 3019, label: "ID пользователя", text: ayuUserId,
+                textColor: .accent, action: { _, _ in UIPasteboard.general.string = ayuUserId },
+                longTapAction: nil, contextAction: nil,
                 requestLayout: { animated in interaction.requestLayout(animated) }
             ))
         }

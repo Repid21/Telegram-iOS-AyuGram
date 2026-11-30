@@ -90,7 +90,10 @@ def main() -> None:
     require("ProxyServersStatuses" in network_helper and "skipAutomaticProxy" in network_helper, "native proxy monitor or VPN guard missing")
     require("URLSessionConfiguration.ephemeral" in network_helper and 'url.scheme?.lowercased() == "https"' in network_helper, "proxy feed privacy guard missing")
     require("latest == observed" in network_helper, "manual proxy change protection missing")
-    require("registrationMonth" in network_helper, "registration formatter missing")
+    require("showUserId" in network_helper and "registrationMonth" not in network_helper, "profile ID setting or registration removal missing")
+    profile = (telegram / "submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoProfileItems.swift").read_text(encoding="utf-8")
+    require("AyuNetworkSettings.enabled(.showUserId)" in profile and "Дата регистрации" not in profile, "profile ID row missing or old date remains")
+    require("user.id.id._internalGetInt64Value()" in profile, "wrong ID format")
 
     print("=== Verify native settings ===", flush=True)
     settings = (telegram / "submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoSettingsItems.swift").read_text(encoding="utf-8")

@@ -84,8 +84,8 @@ func ayuNetworkSettingsController(context: AccountContext) -> ViewController {
             .source(AyuNetworkSettings.source),
             .proxies,
             .header(30, "ПРОФИЛЬ"),
-            .toggle(31, .registrationDate, "Показывать дату регистрации", AyuNetworkSettings.enabled(.registrationDate)),
-            .info(32, "Показывает месяц и год, если Telegram предоставил их. Точная дата не доступна; если данных нет, так и будет написано.")
+            .toggle(31, .showUserId, "Показывать ID пользователя", AyuNetworkSettings.enabled(.showUserId)),
+            .info(32, "Числовой ID Telegram в профиле пользователя. Нажми на ID, чтобы скопировать его.")
         ]
         let state = ItemListControllerState(presentationData: p, title: .text("Сеть и браузер"), leftNavigationButton: nil, rightNavigationButton: nil, backNavigationButton: ItemListBackButton(title: presentationData.strings.Common_Back))
         return (state, (ItemListNodeState(presentationData: p, entries: entries, style: .blocks, animateChanges: true), arguments))
