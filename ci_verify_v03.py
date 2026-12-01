@@ -40,6 +40,7 @@ def main() -> None:
         "apply_ayu_deleted_forward.py",
         "apply_ayu_network.py",
         "apply_ayu_media_expiry.py",
+        "apply_ayu_persistent_deleted.py",
     )
     for name in patchers:
         py_compile.compile(str(workspace / name), doraise=True)
@@ -77,6 +78,8 @@ def main() -> None:
     run(sys.executable, str(workspace / "apply_ayu_network.py"), str(telegram))
     run(sys.executable, str(workspace / "apply_ayu_media_expiry.py"), str(telegram))
     run(sys.executable, str(workspace / "apply_ayu_media_expiry.py"), str(telegram))
+    run(sys.executable, str(workspace / "apply_ayu_persistent_deleted.py"), str(telegram))
+    run(sys.executable, str(workspace / "apply_ayu_persistent_deleted.py"), str(telegram))
 
     print("=== Verify network enhancements ===", flush=True)
     for relative in (
@@ -159,6 +162,15 @@ def main() -> None:
     require(state_utils.count("AyuRuntimeSettings.markDeletedGlobalIds") >= 1, "global deleted-message hook missing")
     require(state_utils.count("AyuRuntimeSettings.markDeletedMessageIds") >= 2, "channel deleted-message hooks missing")
     require("AyuRuntimeSettings.keepDeletedMessages" in state_utils, "deleted preservation guard missing")
+
+    print("=== Verify persistent deleted history ===", flush=True)
+    validation_source = (state_root / "HistoryViewStateValidation.swift").read_text(encoding="utf-8")
+    persistent_runtime = (state_root / "AyuRuntimeSettings.swift").read_text(encoding="utf-8")
+    require(validation_source.count("AYU_PERSISTENT_DELETED_v1") == 1, "history protection missing/duplicated")
+    require(validation_source.count("if ayuPreserveDuringHistoryValidation(transaction: transaction, id: id, channelPts: channelPts)") == 2, "normal/thread validation protection missing")
+    require("AyuRuntimeSettings.isDeleted(id)" in validation_source and "ChannelMessageStateVersionAttribute(pts: channelPts)" in validation_source, "retained row or version guard missing")
+    require(state_utils.count("AYU_PERSISTENT_DELETED_v1") == 1 and "let retainedSet = Set(retainedIds)" in state_utils, "remote replay protection missing")
+    require("maxDeletedMarkers" not in persistent_runtime and "deletedSnapshotKey" in persistent_runtime and persistent_runtime.count("deletedPersistenceLock.lock()") == 3, "marker persistence or retention limit incorrect")
 
     print("=== Verify live deleted-message UI ===", flush=True)
     runtime = (state_root / "AyuRuntimeSettings.swift").read_text(encoding="utf-8")

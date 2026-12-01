@@ -61,9 +61,11 @@ public enum AyuRuntimeSettings {
     private static let legacyKeyPrefix = "com.nomadvorga.telegram.ayu.v02."
     private static let deletedGlobalKey = keyPrefix + "deleted.global"
     private static let deletedFullKey = keyPrefix + "deleted.full"
+    private static let deletedSnapshotKey = keyPrefix + "deleted.snapshot.v1"
     private static let deletedMarkerStyleKey = keyPrefix + "deleted.markerStyle"
     private static let deletedMarkerColorKey = keyPrefix + "deleted.markerColor"
-    private static let maxDeletedMarkers = 20_000
+    // AYU_PERSISTENT_DELETED_v1: serialize marker changes and persistence.
+    private static let deletedPersistenceLock = NSLock()
 
     // AYU_LIVE_DELETED_MARKERS_v1: refresh visible statuses; no server polling.
     public static let deletedMarkersChangedNotification = Notification.Name("AyuGramDeletedMarkersChanged")
@@ -168,9 +170,10 @@ public enum AyuRuntimeSettings {
 
     private static func loadDeletedState() -> AyuDeletedState {
         let defaults = UserDefaults.standard
-        let rawGlobal = defaults.array(forKey: deletedGlobalKey) as? [Int] ?? []
+        let snapshot = defaults.dictionary(forKey: deletedSnapshotKey)
+        let rawGlobal = snapshot?["global"] as? [Int] ?? (defaults.array(forKey: deletedGlobalKey) as? [Int] ?? [])
         let globalIds = Set(rawGlobal.compactMap { Int32(exactly: $0) })
-        let fullIds = Set(defaults.stringArray(forKey: deletedFullKey) ?? [])
+        let fullIds = Set(snapshot?["full"] as? [String] ?? (defaults.stringArray(forKey: deletedFullKey) ?? []))
         return AyuDeletedState(globalIds: globalIds, fullIds: fullIds)
     }
 
@@ -318,11 +321,12 @@ public enum AyuRuntimeSettings {
 
     private static func persistDeletedState(_ value: AyuDeletedState) {
         let defaults = UserDefaults.standard
-        defaults.set(value.globalIds.map(Int.init), forKey: deletedGlobalKey)
-        defaults.set(Array(value.fullIds), forKey: deletedFullKey)
+        defaults.set(["global": value.globalIds.map(Int.init), "full": Array(value.fullIds)] as [String: Any], forKey: deletedSnapshotKey)
     }
 
     public static func markDeletedGlobalIds(_ ids: [Int32]) {
+        deletedPersistenceLock.lock()
+        defer { deletedPersistenceLock.unlock() }
         guard !ids.isEmpty else {
             return
         }
@@ -331,9 +335,6 @@ public enum AyuRuntimeSettings {
             var current = current
             for id in ids {
                 current.globalIds.insert(id)
-            }
-            if current.globalIds.count > maxDeletedMarkers {
-                current.globalIds = Set(current.globalIds.prefix(maxDeletedMarkers))
             }
             updated = current
             return current
@@ -345,6 +346,8 @@ public enum AyuRuntimeSettings {
     }
 
     public static func markDeletedMessageIds(_ ids: [MessageId]) {
+        deletedPersistenceLock.lock()
+        defer { deletedPersistenceLock.unlock() }
         guard !ids.isEmpty else {
             return
         }
@@ -353,9 +356,6 @@ public enum AyuRuntimeSettings {
             var current = current
             for id in ids {
                 current.fullIds.insert(fullKey(id))
-            }
-            if current.fullIds.count > maxDeletedMarkers {
-                current.fullIds = Set(current.fullIds.prefix(maxDeletedMarkers))
             }
             updated = current
             return current
@@ -367,9 +367,13 @@ public enum AyuRuntimeSettings {
     }
 
     public static func clearDeletedMarkers() {
+        deletedPersistenceLock.lock()
+        defer { deletedPersistenceLock.unlock() }
         _ = deletedState.modify { _ in
             return AyuDeletedState(globalIds: Set(), fullIds: Set())
         }
+        // Persist an empty snapshot first; never resurrect legacy markers.
+        persistDeletedState(AyuDeletedState(globalIds: Set(), fullIds: Set()))
         UserDefaults.standard.removeObject(forKey: deletedGlobalKey)
         UserDefaults.standard.removeObject(forKey: deletedFullKey)
         notifyDeletedMarkersChanged()
