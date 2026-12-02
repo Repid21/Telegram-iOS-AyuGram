@@ -208,7 +208,7 @@ def main() -> None:
     patch_file(state / "ManagedLocalInputActivities.swift", patch_typing)
     patch_file(state / "SynchronizePeerReadState.swift", patch_read_state)
     patch_file(state / "ManagedSynchronizeViewStoriesOperations.swift", patch_stories)
-    patch_file(state / "AccountStateManagementUtils.swift", patch_deleted_state)
+    patch_file(state / "Sync/StateReplay+Messages.swift", patch_deleted_state)
 
     patch_file(root / "submodules/TelegramCore/Sources/PendingMessages/EnqueueMessage.swift", patch_online_pulse)
     patch_file(root / "submodules/TelegramUI/Components/Chat/ChatMessageDateAndStatusNode/Sources/StringForMessageTimestampStatus.swift", patch_timestamp)

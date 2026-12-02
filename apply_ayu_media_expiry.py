@@ -66,22 +66,22 @@ def remote(s):
         var updateMessage = false""", "remote expiry")
 
 def edits(s):
-    return once(s, """                    var updatedMedia = message.media
-                    if let previousPaidContent = previousMessage.media.first(where: { $0 is TelegramMediaPaidContent })""", """                    var updatedMedia = message.media
-                    // AYU_MEDIA_EXPIRY_v1: retain finite-lifetime cloud media
-                    // when a server edit supplies an expired placeholder.
-                    if AyuRuntimeSettings.keepDeletedMessages,
-                       previousMessage.id.namespace == Namespaces.Message.Cloud,
-                       previousMessage.id.peerId.namespace != Namespaces.Peer.SecretChat,
-                       !previousMessage.isCopyProtected(),
-                       updatedMedia.contains(where: { $0 is TelegramMediaExpiredContent }),
-                       previousMessage.media.contains(where: { $0 is TelegramMediaImage || $0 is TelegramMediaFile }),
-                       ayuCanKeepFiniteMedia(previousMessage) || (previousMessage.minAutoremoveOrClearTimeout == nil && AyuRuntimeSettings.isDeleted(previousMessage.id)) {
-                        updatedMedia = previousMessage.media
-                        updatedAttributes.removeAll(where: { $0 is AutoclearTimeoutMessageAttribute || $0 is AutoremoveTimeoutMessageAttribute })
-                        AyuRuntimeSettings.markDeletedMessageIds([previousMessage.id])
-                    }
-                    if let previousPaidContent = previousMessage.media.first(where: { $0 is TelegramMediaPaidContent })""", "server media replacement")
+    return once(s, """    var updatedMedia = message.media
+    if let previousPaidContent = previousMessage.media.first(where: { $0 is TelegramMediaPaidContent })""", """    var updatedMedia = message.media
+    // AYU_MEDIA_EXPIRY_v1: retain finite-lifetime cloud media
+    // when a server edit supplies an expired placeholder.
+    if AyuRuntimeSettings.keepDeletedMessages,
+       previousMessage.id.namespace == Namespaces.Message.Cloud,
+       previousMessage.id.peerId.namespace != Namespaces.Peer.SecretChat,
+       !previousMessage.isCopyProtected(),
+       updatedMedia.contains(where: { $0 is TelegramMediaExpiredContent }),
+       previousMessage.media.contains(where: { $0 is TelegramMediaImage || $0 is TelegramMediaFile }),
+       ayuCanKeepFiniteMedia(previousMessage) || (previousMessage.minAutoremoveOrClearTimeout == nil && AyuRuntimeSettings.isDeleted(previousMessage.id)) {
+        updatedMedia = previousMessage.media
+        updatedAttributes.removeAll(where: { $0 is AutoclearTimeoutMessageAttribute || $0 is AutoremoveTimeoutMessageAttribute })
+        AyuRuntimeSettings.markDeletedMessageIds([previousMessage.id])
+    }
+    if let previousPaidContent = previousMessage.media.first(where: { $0 is TelegramMediaPaidContent })""", "server media replacement")
 
 def menu(s):
     return once(s, "        if resourceAvailable, !message.containsSecretMedia && !isCopyProtected {\n", r'''        // AYU_MEDIA_EXPIRY_v1: explicit Photos save in repeat-photo mode.
@@ -144,7 +144,7 @@ def main():
     for path, transform in (
         (CORE + "State/ManagedAutoremoveMessageOperations.swift", autoremove),
         (CORE + "TelegramEngine/Messages/MarkMessageContentAsConsumedInteractively.swift", remote),
-        (CORE + "State/AccountStateManagementUtils.swift", edits),
+        (CORE + "State/ServerMessageMerge.swift", edits),
         ("submodules/TelegramUI/Sources/ChatInterfaceStateContextMenus.swift", menu),
         ("submodules/GalleryUI/Sources/SecretMediaPreviewController.swift", gallery),
     ):

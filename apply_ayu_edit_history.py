@@ -63,10 +63,13 @@ def install_payload(source: Path, target: Path) -> None:
 
 
 def patch_state_replay(text: str) -> str:
-    old = """                transaction.updateMessage(id, update: { previousMessage in\n                    var updatedFlags = message.flags\n"""
-    new = """                transaction.updateMessage(id, update: { previousMessage in\n                    // AYU_IOS_EDIT_HISTORY_v1: capture the version before a remote edit replaces it.\n                    AyuEditHistoryStore.record(\n                        messageId: id,\n                        previousText: previousMessage.text,\n                        newText: message.text,\n                        validUntil: Int32(Date().timeIntervalSince1970)\n                    )\n                    var updatedFlags = message.flags\n"""
-    return replace_once(text, old, new, "central-edit-replay")
-
+    old = """        transaction.updateMessage(id, update: { previousMessage in
+            let peers: [PeerId:Peer] = previousMessage.peers.reduce"""
+    new = """        transaction.updateMessage(id, update: { previousMessage in
+            // AYU_IOS_EDIT_HISTORY_v1: record the old text before the new server merge.
+            AyuEditHistoryStore.record(messageId: id, previousText: previousMessage.text, newText: message.text, validUntil: Int32(Date().timeIntervalSince1970))
+            let peers: [PeerId:Peer] = previousMessage.peers.reduce"""
+    return replace_once(text, old, new, "central-edit-replay-13.5")
 
 def patch_direct_edit_response(text: str) -> str:
     old = """                                            transaction.updateMessage(id, update: { previousMessage in\n                                                var updatedFlags = message.flags\n"""
@@ -95,7 +98,7 @@ def apply(repo: Path, payload_root: Path | None = None) -> None:
         state / "AyuEditHistoryStore.swift",
     )
 
-    patch_file(state / "AccountStateManagementUtils.swift", patch_state_replay)
+    patch_file(state / "Sync/StateReplay+Messages.swift", patch_state_replay)
     patch_file(root / "submodules/TelegramCore/Sources/PendingMessages/RequestEditMessage.swift", patch_direct_edit_response)
     patch_file(root / "submodules/TelegramUI/Sources/ChatInterfaceStateContextMenus.swift", patch_context_menu)
 

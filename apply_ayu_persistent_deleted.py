@@ -33,6 +33,12 @@ def validation(s):
                             }
                             _internal_deleteMessages(transaction: transaction, mediaBox: postbox.mediaBox, ids: [id])
                             Logger.shared.log("HistoryValidation", "deleting thread message \(id) in \(id.peerId)")''', "thread validation")
+    s = once(s, """                // The server no longer has it, whatever the view's tag (I-1: untagging it kept a ghost, stamped).
+                _internal_deleteMessages(transaction: transaction, mediaBox: postbox.mediaBox, ids: [id])""", """                // The server no longer has it, whatever the view's tag (I-1: untagging it kept a ghost, stamped).
+                if ayuPreserveDuringHistoryValidation(transaction: transaction, id: id, channelPts: pts) {
+                    continue
+                }
+                _internal_deleteMessages(transaction: transaction, mediaBox: postbox.mediaBox, ids: [id])""", "SyncCore validation")
     # Keep the validation version current to prevent a permanently stale
     # retained channel message from triggering repeated history fetches.
     return s + r'''
@@ -95,7 +101,9 @@ def main():
     parser.add_argument("telegram_repo", type=Path)
     root = parser.parse_args().telegram_repo.resolve()
     apply(root / (CORE + "State/HistoryViewStateValidation.swift"), validation)
-    apply(root / (CORE + "State/AccountStateManagementUtils.swift"), replay)
+    replay_source = (root / (CORE + "State/Sync/StateReplay+Messages.swift")).read_text(encoding="utf-8")
+    if MARK not in replay_source or "let retainedSet = Set(retainedIds)" not in replay_source:
+        raise RuntimeError("Missing 13.5 replay protection")
     print("[ayu-persistent-deleted] protected remote replay and history validation")
 
 if __name__ == "__main__":
