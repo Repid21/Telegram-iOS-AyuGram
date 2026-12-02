@@ -140,6 +140,8 @@ def main() -> None:
     read_state = (state_root / "SynchronizePeerReadState.swift").read_text(encoding="utf-8")
     require("Ghost read suppression must remove the Postbox" in read_state, "transaction-safe Ghost read marker missing")
     require("transaction.confirmSynchronizedIncomingReadState(peerId)" in read_state, "Ghost read operation is not consumed through Postbox")
+    core_read = (state_root / "Core/SyncCoreReadStateExecutors.swift").read_text(encoding="utf-8")
+    require("AyuRuntimeSettings.suppressReadMessages && !ayuAllowSendRead" in core_read and "SyncCoreReadStateAnswerBox(.nothing)" in core_read, "new SyncCore read receipt gate missing")
     require("if validate && !AyuRuntimeSettings.suppressReadMessages" not in read_state, "old validation no-op recursion path is still present")
     dangerous = "if AyuRuntimeSettings.suppressReadMessages {\n        return .single(readState)"
     require(dangerous not in read_state, "old synchronous .single(readState) Ghost shortcut is still present")
@@ -242,7 +244,7 @@ def main() -> None:
     require("AyuRuntimeSettings.isDeleted(message.id)" in forward_ui, "deleted voice UI warning missing")
     require("completedResourcePath(voice.resource) == nil" in forward_ui, "uncached deleted voice was not guarded")
     require("return self.context.account.postbox.mediaBox.completedResourcePath" in forward_ui, "voice guard bypassed")
-    require("case let .forward(sourceId, threadId, _, requestedAttributes, correlationId):" in enqueue_source, "forward parameters discarded")
+    require("case let .forward(sourceId, threadId, grouping, forwardAttributes, correlationId):" in enqueue_source, "forward parameters discarded")
 
     print("=== Verify edit-history hooks ===", flush=True)
     runtime = (state_root / "AyuRuntimeSettings.swift").read_text(encoding="utf-8")

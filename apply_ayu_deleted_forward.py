@@ -20,20 +20,20 @@ UI_MARK = "AYU_DELETED_FORWARD_UI_v1"
 ENQUEUE = "submodules/TelegramCore/Sources/PendingMessages/EnqueueMessage.swift"
 UI = "submodules/TelegramUI/Sources/ChatControllerForwardMessages.swift"
 
-ENQUEUE_ANCHOR = """            case let .forward(sourceId, threadId, _, _, _):
+ENQUEUE_ANCHOR = """            case let .forward(sourceId, threadId, grouping, forwardAttributes, _):
                 if let sourceMessage = forwardedMessageToBeReuploaded(transaction: transaction, id: sourceId) {
 """
 
-ENQUEUE_REPLACEMENT = r'''            case let .forward(sourceId, threadId, _, requestedAttributes, correlationId):
+ENQUEUE_REPLACEMENT = r'''            case let .forward(sourceId, threadId, grouping, forwardAttributes, correlationId):
                 // AYU_DELETED_FORWARD_COPY_v1: Telegram's forwardMessages API cannot
                 // resolve a deleted source. Resend local content with an attribution
                 // note, so the RECIPIENT sees it as a real new message instead of
                 // a local-only failed forward bubble.
                 if AyuRuntimeSettings.isDeleted(sourceId), let savedMessage = transaction.getMessage(sourceId) {
-                    let hideNames = requestedAttributes.contains(where: {
+                    let hideNames = forwardAttributes.contains(where: {
                         ($0 as? ForwardOptionsMessageAttribute)?.hideNames == true
                     })
-                    let hideCaption = requestedAttributes.contains(where: {
+                    let hideCaption = forwardAttributes.contains(where: {
                         ($0 as? ForwardOptionsMessageAttribute)?.hideCaptions == true
                     })
                     let originalSender = savedMessage.forwardInfo?.author ?? savedMessage.author ?? savedMessage.peers[savedMessage.id.peerId]
@@ -96,7 +96,7 @@ ENQUEUE_REPLACEMENT = r'''            case let .forward(sourceId, threadId, _, r
                         continue outer
                     }
 
-                    let outgoingAttributes = requestedAttributes.filter {
+                    let outgoingAttributes = forwardAttributes.filter {
                         !($0 is ForwardOptionsMessageAttribute)
                     }
                     updatedMessages.append((false, .message(
