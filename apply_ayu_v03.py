@@ -214,7 +214,7 @@ def main() -> None:
     patch_file(root / "submodules/TelegramUI/Components/Chat/ChatMessageDateAndStatusNode/Sources/StringForMessageTimestampStatus.swift", patch_timestamp)
     patch_file(root / "submodules/TelegramUI/Components/Chat/ChatMessageDateAndStatusNode/Sources/ChatMessageDateAndStatusNode.swift", patch_status_color)
     patch_file(root / "submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoSettingsItems.swift", patch_native_settings)
-    patch_file(root / "submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoData.swift", patch_own_profile_last_seen)
+    patch_file(root / "submodules/TelegramUI/Components/PeerInfo/PeerInfoData/Sources/PeerInfoData.swift", patch_own_profile_last_seen)
 
     print("[ayu-v03] DONE")
     print("[ayu-v03] Native Settings -> AyuGram; Ghost defaults OFF; deleted-message preservation defaults ON.")

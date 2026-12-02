@@ -315,7 +315,7 @@ def main() -> None:
         "submodules/TelegramUI/Components/Chat/ChatMessageDateAndStatusNode/Sources/StringForMessageTimestampStatus.swift",
         "submodules/TelegramUI/Components/Chat/ChatMessageDateAndStatusNode/Sources/ChatMessageDateAndStatusNode.swift",
         "submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoSettingsItems.swift",
-        "submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoData.swift",
+        "submodules/TelegramUI/Components/PeerInfo/PeerInfoData/Sources/PeerInfoData.swift",
     )
     for relative in marker_files:
         text = (telegram / relative).read_text(encoding="utf-8")
