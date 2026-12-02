@@ -1,10 +1,10 @@
-name: Build Telegram Ayu Edit History IPA
+name: Build Telegram 13.5 AyuGram IPA
 
 on:
   workflow_dispatch:
   push:
     branches:
-      - main
+      - telegram-13.5
     paths:
       - 'payload/**'
       - 'apply_ayu_*.py'
@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: telegram-ayu-edit-history-ipa
+  group: telegram-ayu-13-5-ipa
   cancel-in-progress: true
 
 jobs:
@@ -30,15 +30,15 @@ jobs:
 
   build:
     needs: verify
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 360
 
     steps:
       - uses: actions/checkout@v4
 
-      - name: Select Xcode 26.2
+      - name: Select Xcode 27.1
         run: |
-          sudo xcode-select -s /Applications/Xcode_26.2.app/Contents/Developer
+          sudo xcode-select -s /Applications/Xcode_27.1.app/Contents/Developer
           xcodebuild -version
 
       - name: Checkout pinned Telegram source
@@ -65,10 +65,10 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ~/telegram-bazel-cache
-          key: telegram-ios-edit-history-macos26-xcode262-${{ steps.telegram-source.outputs.ref }}-${{ github.run_id }}
+          key: telegram-ios-edit-history-macos27-xcode271-${{ steps.telegram-source.outputs.ref }}-${{ github.run_id }}
           restore-keys: |
-            telegram-ios-edit-history-macos26-xcode262-${{ steps.telegram-source.outputs.ref }}-
-            telegram-ios-bazel-v030-macos26-xcode262-${{ steps.telegram-source.outputs.ref }}-
+            telegram-ios-edit-history-macos27-xcode271-${{ steps.telegram-source.outputs.ref }}-
+            telegram-ios-bazel-v030-macos27-xcode271-${{ steps.telegram-source.outputs.ref }}-
 
       - name: Apply Ayu patches
         run: |
@@ -144,14 +144,14 @@ jobs:
           set -euo pipefail
           IPA="$RUNNER_TEMP/output/Telegram.ipa"
           test -f "$IPA" || { find "$RUNNER_TEMP/output" -type f -print; exit 1; }
-          mv "$IPA" "$RUNNER_TEMP/output/AyuGram-EditHistory.ipa"
-          echo "path=$RUNNER_TEMP/output/AyuGram-EditHistory.ipa" >> "$GITHUB_OUTPUT"
-          ls -lh "$RUNNER_TEMP/output/AyuGram-EditHistory.ipa"
+          mv "$IPA" "$RUNNER_TEMP/output/AyuGram-13.5.ipa"
+          echo "path=$RUNNER_TEMP/output/AyuGram-13.5.ipa" >> "$GITHUB_OUTPUT"
+          ls -lh "$RUNNER_TEMP/output/AyuGram-13.5.ipa"
 
       - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
-          name: AyuGram-EditHistory-IPA
+          name: AyuGram-13.5-IPA
           path: ${{ steps.ipa.outputs.path }}
           compression-level: 0
           if-no-files-found: error
@@ -162,4 +162,4 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: ~/telegram-bazel-cache
-          key: telegram-ios-edit-history-macos26-xcode262-${{ steps.telegram-source.outputs.ref }}-${{ github.run_id }}
+          key: telegram-ios-edit-history-macos27-xcode271-${{ steps.telegram-source.outputs.ref }}-${{ github.run_id }}

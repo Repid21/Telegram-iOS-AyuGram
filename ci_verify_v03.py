@@ -105,7 +105,7 @@ def main() -> None:
     for relative in (
         "submodules/TelegramCore/Sources/State/ManagedAutoremoveMessageOperations.swift",
         "submodules/TelegramCore/Sources/TelegramEngine/Messages/MarkMessageContentAsConsumedInteractively.swift",
-        "submodules/TelegramCore/Sources/State/AccountStateManagementUtils.swift",
+        "submodules/TelegramCore/Sources/State/ServerMessageMerge.swift",
         "submodules/TelegramUI/Sources/ChatInterfaceStateContextMenus.swift",
         "submodules/GalleryUI/Sources/SecretMediaPreviewController.swift",
     ):
@@ -158,7 +158,7 @@ def main() -> None:
     require("return state.with { $0.master && $0.hideReadStories }" in (state_root / "AyuRuntimeSettings.swift").read_text(encoding="utf-8"), "story views not guarded by Ghost master setting")
 
     print("=== Verify deleted-message hooks ===", flush=True)
-    state_utils = (state_root / "AccountStateManagementUtils.swift").read_text(encoding="utf-8")
+    state_utils = (state_root / "Sync/StateReplay+Messages.swift").read_text(encoding="utf-8")
     require(state_utils.count("AyuRuntimeSettings.markDeletedGlobalIds") >= 1, "global deleted-message hook missing")
     require(state_utils.count("AyuRuntimeSettings.markDeletedMessageIds") >= 2, "channel deleted-message hooks missing")
     require("AyuRuntimeSettings.keepDeletedMessages" in state_utils, "deleted preservation guard missing")
@@ -169,6 +169,7 @@ def main() -> None:
     require(validation_source.count("AYU_PERSISTENT_DELETED_v1") == 1, "history protection missing/duplicated")
     require(validation_source.count("if ayuPreserveDuringHistoryValidation(transaction: transaction, id: id, channelPts: channelPts)") == 2, "normal/thread validation protection missing")
     require("AyuRuntimeSettings.isDeleted(id)" in validation_source and "ChannelMessageStateVersionAttribute(pts: channelPts)" in validation_source, "retained row or version guard missing")
+    require("if ayuPreserveDuringHistoryValidation(transaction: transaction, id: id, channelPts: pts)" in validation_source, "SyncCore reconciliation protection missing")
     require(state_utils.count("AYU_PERSISTENT_DELETED_v1") == 1 and "let retainedSet = Set(retainedIds)" in state_utils, "remote replay protection missing")
     require("maxDeletedMarkers" not in persistent_runtime and "deletedSnapshotKey" in persistent_runtime and persistent_runtime.count("deletedPersistenceLock.lock()") == 3, "marker persistence or retention limit incorrect")
 
@@ -307,7 +308,7 @@ def main() -> None:
         "submodules/TelegramCore/Sources/State/ManagedLocalInputActivities.swift",
         "submodules/TelegramCore/Sources/State/SynchronizePeerReadState.swift",
         "submodules/TelegramCore/Sources/State/ManagedSynchronizeViewStoriesOperations.swift",
-        "submodules/TelegramCore/Sources/State/AccountStateManagementUtils.swift",
+        "submodules/TelegramCore/Sources/State/Sync/StateReplay+Messages.swift",
         "submodules/TelegramCore/Sources/PendingMessages/EnqueueMessage.swift",
         "submodules/TelegramUI/Components/Chat/ChatMessageDateAndStatusNode/Sources/StringForMessageTimestampStatus.swift",
         "submodules/TelegramUI/Components/Chat/ChatMessageDateAndStatusNode/Sources/ChatMessageDateAndStatusNode.swift",
@@ -320,7 +321,7 @@ def main() -> None:
         print(f"OK: {relative}")
 
     edit_marker_files = (
-        "submodules/TelegramCore/Sources/State/AccountStateManagementUtils.swift",
+        "submodules/TelegramCore/Sources/State/Sync/StateReplay+Messages.swift",
         "submodules/TelegramCore/Sources/PendingMessages/RequestEditMessage.swift",
         "submodules/TelegramUI/Sources/ChatInterfaceStateContextMenus.swift",
     )
