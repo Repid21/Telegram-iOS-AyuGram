@@ -85,8 +85,8 @@ def patch_read_state(text: str) -> str:
 
 
 def patch_stories(text: str) -> str:
-    old = """private func pushStoriesAreSeen(postbox: Postbox, network: Network, stateManager: AccountStateManager, peer: Peer, operation: SynchronizeViewStoriesOperation) -> Signal<Void, NoError> {\n    guard let inputPeer = apiInputPeer(peer) else {\n"""
-    new = """private func pushStoriesAreSeen(postbox: Postbox, network: Network, stateManager: AccountStateManager, peer: Peer, operation: SynchronizeViewStoriesOperation) -> Signal<Void, NoError> {\n    // AYU_IOS_PATCH_v0_3: consume the local operation without sending stories.readStories.\n    if AyuRuntimeSettings.suppressStoryViews {\n        return .complete()\n    }\n\n    guard let inputPeer = apiInputPeer(peer) else {\n"""
+    old = """private func pushStoriesAreSeen(postbox: Postbox, network: Network, stateManager: AccountStateManager, peer: Peer, operation: SynchronizeViewStoriesOperation, once: SyncCoreOutboxAttempt? = nil) -> Signal<Void, NoError> {\n    guard let inputPeer = apiInputPeer(peer) else {\n"""
+    new = """private func pushStoriesAreSeen(postbox: Postbox, network: Network, stateManager: AccountStateManager, peer: Peer, operation: SynchronizeViewStoriesOperation, once: SyncCoreOutboxAttempt? = nil) -> Signal<Void, NoError> {\n    // AYU_IOS_PATCH_v0_3: consume the local operation without sending stories.readStories.\n    if AyuRuntimeSettings.suppressStoryViews {\n        return .complete()\n    }\n\n    guard let inputPeer = apiInputPeer(peer) else {\n"""
     return replace_once(text, old, new, "story-views")
 
 
