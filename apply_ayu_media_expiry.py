@@ -53,6 +53,7 @@ func ayuKeepExpiredMedia(transaction: Transaction, message: Message) -> Bool {
 def remote(s):
     return once(s, """func markMessageContentAsConsumedRemotely(transaction: Transaction, messageId: MessageId, consumeDate: Int32?) {
     if let message = transaction.getMessage(messageId) {
+        let clearsReactionsAndVotes = messageId.peerId.namespace != Namespaces.Peer.SecretChat
         var updateMessage = false""", """func markMessageContentAsConsumedRemotely(transaction: Transaction, messageId: MessageId, consumeDate: Int32?) {
     if let message = transaction.getMessage(messageId) {
         // AYU_MEDIA_EXPIRY_v1: handle elapsed remote consume updates before
@@ -63,6 +64,7 @@ def remote(s):
            ayuKeepExpiredMedia(transaction: transaction, message: message) {
             return
         }
+        let clearsReactionsAndVotes = messageId.peerId.namespace != Namespaces.Peer.SecretChat
         var updateMessage = false""", "remote expiry")
 
 def edits(s):
