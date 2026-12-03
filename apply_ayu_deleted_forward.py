@@ -30,6 +30,24 @@ ENQUEUE_REPLACEMENT = r'''            case let .forward(sourceId, threadId, grou
                 // note, so the RECIPIENT sees it as a real new message instead of
                 // a local-only failed forward bubble.
                 if AyuRuntimeSettings.isDeleted(sourceId), let savedMessage = transaction.getMessage(sourceId) {
+                    // Resend only ordinary local copies. Never turn a protected,
+                    // timed or secret-chat message into an unrestricted new one.
+                    guard sourceId.namespace == Namespaces.Message.Cloud,
+                          sourceId.peerId.namespace != Namespaces.Peer.SecretChat,
+                          !savedMessage.flags.contains(.CopyProtected),
+                          !savedMessage.attributes.contains(where: {
+                              $0 is AutoremoveTimeoutMessageAttribute || $0 is AutoclearTimeoutMessageAttribute
+                          }),
+                          let sourcePeer = transaction.getPeer(sourceId.peerId) else {
+                        continue outer
+                    }
+                    if let channel = sourcePeer as? TelegramChannel, channel.flags.contains(.copyProtectionEnabled) {
+                        continue outer
+                    }
+                    if let group = sourcePeer as? TelegramGroup, group.flags.contains(.copyProtectionEnabled) {
+                        continue outer
+                    }
+
                     let hideNames = forwardAttributes.contains(where: {
                         ($0 as? ForwardOptionsMessageAttribute)?.hideNames == true
                     })
@@ -127,7 +145,7 @@ ENQUEUE_REPLACEMENT = r'''            case let .forward(sourceId, threadId, grou
 '''
 
 UI_ANCHOR = """    func forwardMessages(messages: [EngineRawMessage], options: ChatInterfaceForwardOptionsState? = nil, resetCurrent: Bool) {
-        let _ = self.presentVoiceMessageDiscardAlert(action: {
+        let _ = self.presentVoiceMessageDiscardAlert(action: { [weak self] in
 """
 
 UI_REPLACEMENT = '''    func forwardMessages(messages: [EngineRawMessage], options: ChatInterfaceForwardOptionsState? = nil, resetCurrent: Bool) {
@@ -147,7 +165,7 @@ UI_REPLACEMENT = '''    func forwardMessages(messages: [EngineRawMessage], optio
                 context: self.context,
                 updatedPresentationData: self.updatedPresentationData,
                 title: "Голосовое не загружено",
-                text: "Сначала открой удалённое голосовое и дождись полной загрузки аудио. Затем повтори пересылку. Telegram уже удалил оригинал, поэтому AyuGram может отправить только сохранённую на устройстве копию.",
+                text: "На устройстве нет полной копии этого голосового. Оригинал удалён, поэтому отправить его нельзя.",
                 actions: [
                     TextAlertAction(type: .defaultAction, title: self.presentationData.strings.Common_OK, action: {})
                 ]
@@ -155,7 +173,7 @@ UI_REPLACEMENT = '''    func forwardMessages(messages: [EngineRawMessage], optio
             self.present(alert, in: .window(.root))
             return
         }
-        let _ = self.presentVoiceMessageDiscardAlert(action: {
+        let _ = self.presentVoiceMessageDiscardAlert(action: { [weak self] in
 '''
 
 
