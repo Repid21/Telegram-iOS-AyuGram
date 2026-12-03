@@ -76,9 +76,15 @@ def patch_voice(source: str) -> str:
     )
     source = replace_once(
         source,
-        "if transcriptionText == nil && !arguments.associatedData.alwaysDisplayTranscribeButton.providedByGroupBoost {",
-        "if transcriptionText == nil && !AyuRuntimeSettings.value(.localVoiceTranscription) && !arguments.associatedData.alwaysDisplayTranscribeButton.providedByGroupBoost {",
+        "if transcriptionText == nil && !LocalMessageTranscription.isEnabled(context: context, peerId: message.id.peerId) && !self.serverTranscriptionAllowed() {",
+        "if transcriptionText == nil && !AyuRuntimeSettings.value(.localVoiceTranscription) && !LocalMessageTranscription.isEnabled(context: context, peerId: message.id.peerId) && !self.serverTranscriptionAllowed() {",
         "voice-premium-paywall",
+    )
+    source = replace_once(
+        source,
+        "context: context, serverAllowed: self.serverTranscriptionAllowed()) {",
+        "context: context, serverAllowed: !AyuRuntimeSettings.value(.localVoiceTranscription) && self.serverTranscriptionAllowed()) {",
+        "voice-local-retry-without-server-offer",
     )
     source = replace_once(
         source,
@@ -88,8 +94,8 @@ def patch_voice(source: str) -> str:
     )
     source = replace_once(
         source,
-        "                    let appLocale = presentationData.strings.baseLanguageCode\n",
-        """                    let appLocale = presentationData.strings.baseLanguageCode
+        "                    let appLocale = context.sharedContext.currentPresentationData.with { $0 }.strings.baseLanguageCode\n",
+        """                    let appLocale = context.sharedContext.currentPresentationData.with { $0 }.strings.baseLanguageCode
                     // Voice may not have been downloaded yet. Start Telegram's own
                     // existing fetch and wait for the complete local file.
                     if let fetch = self.fetchControls.with({ $0?.fetch }) {
@@ -124,8 +130,8 @@ def patch_voice(source: str) -> str:
     )
     source = replace_once(
         source,
-        "if transcribedText == nil, let cooldownUntilTime = arguments.associatedData.audioTranscriptionTrial.cooldownUntilTime, cooldownUntilTime > currentTime {",
-        "if !AyuRuntimeSettings.value(.localVoiceTranscription), transcribedText == nil, let cooldownUntilTime = arguments.associatedData.audioTranscriptionTrial.cooldownUntilTime, cooldownUntilTime > currentTime {",
+        "if LocalMessageTranscription.isLockedByTrialCooldown(context: arguments.context, message: EngineMessage(arguments.message), hasText: transcribedText != nil, cooldownUntil: arguments.associatedData.audioTranscriptionTrial.cooldownUntilTime, now: currentTime) {",
+        "if !AyuRuntimeSettings.value(.localVoiceTranscription) && LocalMessageTranscription.isLockedByTrialCooldown(context: arguments.context, message: EngineMessage(arguments.message), hasText: transcribedText != nil, cooldownUntil: arguments.associatedData.audioTranscriptionTrial.cooldownUntilTime, now: currentTime) {",
         "voice-no-trial-lock",
     )
     return source
