@@ -143,6 +143,26 @@ def register_legacy_postbox_dependencies(repo: Path) -> None:
             if text.count(anchor) != 1:
                 raise RuntimeError(f"Unexpected TelegramCore dependency in {path}")
             path.write_text(text.replace(anchor, anchor + dependency, 1), encoding="utf-8")
+    # Bazel also restricts Postbox dependencies at the package level.
+    # Extend only its existing production-client group, not global visibility.
+    path = repo / "submodules/Postbox/BUILD"
+    text = path.read_text(encoding="utf-8")
+    group_start = '    name = "clients",\n    packages = [\n'
+    if text.count(group_start) != 1:
+        raise RuntimeError(f"Unexpected Postbox clients group in {path}")
+    start = text.index(group_start) + len(group_start)
+    end = text.index("    ],", start)
+    entries = text[start:end].splitlines()
+    for module in (
+        components + "Chat/ChatMessageDateAndStatusNode",
+        components + "PeerInfo/PeerInfoScreen",
+    ):
+        entry = f'        "//{module}",'
+        if entry not in entries:
+            entries.append(entry)
+    updated = text[:start] + "\n".join(sorted(entries)) + "\n" + text[end:]
+    if updated != text:
+        path.write_text(updated, encoding="utf-8")
     print("[ayu-13.5] Registered scoped Postbox compatibility dependencies")
 
 
