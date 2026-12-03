@@ -105,6 +105,47 @@ base.patch_read_state = patch_read_state
 base.patch_online_pulse = patch_online_pulse
 
 
+
+def register_legacy_postbox_dependencies(repo: Path) -> None:
+    # Telegram 13.5 checks these lists before compilation. Keep the exception
+    # limited to the four existing Ayu call sites; never disable the checker.
+    components = "submodules/TelegramUI/Components/"
+    importers = (
+        components + "Chat/ChatMessageDateAndStatusNode/Sources/ChatMessageDateAndStatusNode.swift",
+        components + "PeerInfo/PeerInfoScreen/Sources/AyuProfileFieldCache.swift",
+    )
+    accessors = (
+        components + "PeerInfo/PeerInfoScreen/Sources/AyuSettingsController.swift",
+        "submodules/TelegramUI/Sources/ChatControllerForwardMessages.swift",
+    )
+    for name, additions in (
+        ("AllowedImporters.txt", importers),
+        ("AllowedPostboxAccess.txt", accessors),
+    ):
+        path = repo / "submodules/Postbox" / name
+        lines = path.read_text(encoding="utf-8").splitlines()
+        header = [line for line in lines if not line.strip() or line.lstrip().startswith("#")]
+        entries = {line.strip() for line in lines if line.strip() and not line.lstrip().startswith("#")}
+        entries.update(additions)
+        path.write_text("\n".join(header + sorted(entries)) + "\n", encoding="utf-8")
+
+    # The two components import Postbox types, so declare the direct
+    # dependency instead of relying on TelegramCore's transitive imports.
+    for module in (
+        components + "Chat/ChatMessageDateAndStatusNode",
+        components + "PeerInfo/PeerInfoScreen",
+    ):
+        path = repo / module / "BUILD"
+        text = path.read_text(encoding="utf-8")
+        dependency = '        "//submodules/Postbox",\n'
+        if dependency not in text:
+            anchor = '        "//submodules/TelegramCore",\n'
+            if text.count(anchor) != 1:
+                raise RuntimeError(f"Unexpected TelegramCore dependency in {path}")
+            path.write_text(text.replace(anchor, anchor + dependency, 1), encoding="utf-8")
+    print("[ayu-13.5] Registered scoped Postbox compatibility dependencies")
+
+
 if __name__ == "__main__":
     repo = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(".")
     repo = repo.expanduser().resolve()
@@ -117,3 +158,4 @@ if __name__ == "__main__":
     base.main()
     base.patch_file(repo / "submodules/TelegramCore/Sources/State/Core/SyncCoreReadStateExecutors.swift", patch_sync_core_read_state)
     edit_history.apply(repo)
+    register_legacy_postbox_dependencies(repo)
