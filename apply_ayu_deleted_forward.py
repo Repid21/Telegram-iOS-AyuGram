@@ -72,7 +72,8 @@ ENQUEUE_REPLACEMENT = r'''            case let .forward(sourceId, threadId, grou
                     if !hideNames {
                         copyText += "\nОтправитель: \(senderName)"
                     }
-                    if !hideCaption && !savedMessage.text.isEmpty {
+                    // Hide captions only for media; text-only messages have no caption.
+                    if (!hideCaption || savedMessage.media.isEmpty) && !savedMessage.text.isEmpty {
                         copyText += "\n\n\(savedMessage.text)"
                     }
 
