@@ -38,9 +38,13 @@ def fetch(s):
             } else {
                 self.defaultPartSize = 128 * 1024
             }""", "fetch size")
-    s = once(s, """                    maxPendingParts: 6,
-                    decryptionState: decryptionState""", """                    maxPendingParts: AyuNetworkSettings.enabled(.fastDownload) && self.encryptionKey == nil && (self.size ?? 0) >= 2 * 1024 * 1024 ? 12 : 6,
-                    decryptionState: decryptionState""", "fetch parallel")
+    s = once(s, """            self.masterPendingParts = self.fastDownloads ? fastDownloadMasterPendingParts : 6""", """            if self.fastDownloads {
+                self.masterPendingParts = fastDownloadMasterPendingParts
+            } else if AyuNetworkSettings.enabled(.fastDownload), encryptionKey == nil, (size ?? 0) >= 2 * 1024 * 1024 {
+                self.masterPendingParts = 12
+            } else {
+                self.masterPendingParts = 6
+            }""", "fetch parallel")
     return s
 
 def legacy(s):
