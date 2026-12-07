@@ -38,4 +38,46 @@ public enum AyuAdsSettings {
         UserDefaults.standard.set(value, forKey: unlockPremiumIconsKey)
         _ = unlockPremiumIconsState.modify { _ in value }
     }
+    private static let localChatThemesKey = "com.nomadvorga.telegram.ayu.localChatThemes"
+    private static let localThemeRevision = ValuePromise<Int>(0, ignoreRepeated: false)
+    private static let localThemeRevisionValue = Atomic<Int>(value: 0)
+
+    public static var localChatThemes: Bool {
+        return UserDefaults.standard.bool(forKey: localChatThemesKey)
+    }
+
+    public static func setLocalChatThemes(_ value: Bool) {
+        UserDefaults.standard.set(value, forKey: localChatThemesKey)
+        notifyLocalThemeChanged()
+    }
+
+    private static func notifyLocalThemeChanged() {
+        let revision = localThemeRevisionValue.modify { $0 &+ 1 }
+        localThemeRevision.set(revision)
+    }
+
+    private static func localThemeKey(account: Int64, peer: Int64) -> String {
+        return localChatThemesKey + ".\(account).\(peer)"
+    }
+
+    public static func localTheme(account: Int64, peer: Int64) -> ChatTheme? {
+        guard localChatThemes, let data = UserDefaults.standard.data(forKey: localThemeKey(account: account, peer: peer)) else { return nil }
+        return try? JSONDecoder().decode(ChatTheme.self, from: data)
+    }
+
+    public static func localThemeSignal(account: Int64, peer: Int64) -> Signal<ChatTheme?, NoError> {
+        return localThemeRevision.get()
+        |> map { _ in localTheme(account: account, peer: peer) }
+        |> distinctUntilChanged
+    }
+
+    public static func setLocalTheme(account: Int64, peer: Int64, theme: ChatTheme?) {
+        let key = localThemeKey(account: account, peer: peer)
+        if let theme, let data = try? JSONEncoder().encode(theme) {
+            UserDefaults.standard.set(data, forKey: key)
+        } else {
+            UserDefaults.standard.removeObject(forKey: key)
+        }
+        notifyLocalThemeChanged()
+    }
 }

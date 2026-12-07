@@ -45,14 +45,14 @@ private enum AyuNetworkEntry: ItemListNodeEntry {
         case let .info(_, text):
             return ItemListTextItem(presentationData: presentationData, text: .markdown(text), sectionId: self.section)
         case let .source(value):
-            return ItemListSingleLineInputItem(presentationData: presentationData, systemStyle: .glass, title: NSAttributedString(string: ""), text: value, placeholder: "https://…/proxies.txt", type: .regular(capitalization: false, autocorrection: false), spacing: 0.0, sectionId: self.section, textUpdated: { args.source($0) }, action: {})
+            return ItemListSingleLineInputItem(presentationData: presentationData, systemStyle: .glass, title: NSAttributedString(string: ""), text: value, placeholder: "MTProxy (по умолчанию)", type: .regular(capitalization: false, autocorrection: false), spacing: 0.0, sectionId: self.section, textUpdated: { args.source($0) }, action: {})
         case .proxies:
             return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: "Сохранённые прокси", label: "", sectionId: self.section, style: .blocks, action: args.openProxies)
         }
     }
 }
 
-func ayuNetworkSettingsController(context: AccountContext) -> ViewController {
+func ayuNetworkSettingsController(context: AccountContext, searchEntryId: Int32? = nil) -> ViewController {
     let revision = ValuePromise<Int32>(0, ignoreRepeated: false)
     var value: Int32 = 0
     weak var controller: ItemListController?
@@ -80,7 +80,7 @@ func ayuNetworkSettingsController(context: AccountContext) -> ViewController {
             .header(20, "АВТОПРОКСИ"),
             .toggle(21, .autoProxy, "Искать и подключать прокси", AyuNetworkSettings.enabled(.autoProxy)),
             .toggle(22, .skipVPN, "Не подключать прокси при VPN", AyuNetworkSettings.enabled(.skipVPN)),
-            .info(23, "Проверяются сохранённые серверы и указанный ниже HTTPS-список MTProto (по одной ссылке t.me/proxy на строку). Используй только доверенный источник. Проверка VPN на iOS приблизительная."),
+            .info(23, "По умолчанию серверы автоматически загружаются из публичного MTProxy. Можно указать другой доверенный HTTPS-список ниже. Рабочий сервер добавляется в настройки Telegram; ручной выбор не меняется. Проверка VPN на iOS приблизительная."),
             .source(AyuNetworkSettings.source),
             .proxies,
             .header(30, "ПРОФИЛЬ"),
@@ -88,7 +88,7 @@ func ayuNetworkSettingsController(context: AccountContext) -> ViewController {
             .info(32, "Числовой ID Telegram в профиле пользователя. Нажми на ID, чтобы скопировать его.")
         ]
         let state = ItemListControllerState(presentationData: p, title: .text("Сеть и браузер"), leftNavigationButton: nil, rightNavigationButton: nil, backNavigationButton: ItemListBackButton(title: presentationData.strings.Common_Back))
-        return (state, (ItemListNodeState(presentationData: p, entries: entries, style: .blocks, animateChanges: true), arguments))
+        return (state, (ItemListNodeState(presentationData: p, entries: entries.filter { searchEntryId == nil || $0.stableId == searchEntryId }, style: .blocks, animateChanges: true), arguments))
     }
     let result = ItemListController(context: context, state: signal)
     controller = result

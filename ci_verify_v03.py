@@ -41,6 +41,7 @@ def main() -> None:
         "apply_ayu_network.py",
         "apply_ayu_media_expiry.py",
         "apply_ayu_persistent_deleted.py",
+        "apply_ayu_settings_search.py",
     )
     for name in patchers:
         py_compile.compile(str(workspace / name), doraise=True)
@@ -81,6 +82,21 @@ def main() -> None:
     run(sys.executable, str(workspace / "apply_ayu_persistent_deleted.py"), str(telegram))
     run(sys.executable, str(workspace / "apply_ayu_persistent_deleted.py"), str(telegram))
 
+    run(sys.executable, str(workspace / "apply_ayu_settings_search.py"), str(telegram))
+    run(sys.executable, str(workspace / "apply_ayu_settings_search.py"), str(telegram))
+    from apply_ayu_settings_search import MARK as search_marker
+    for relative in (
+        "submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/AyuSettingsController.swift",
+        "submodules/TelegramUI/Sources/ChatController.swift",
+        "submodules/TelegramUI/Sources/Chat/ChatControllerThemeManagement.swift",
+        "submodules/TelegramUI/Components/ChatThemeScreen/Sources/ChatThemeScreen.swift",
+    ):
+        require((telegram / relative).read_text(encoding="utf-8").count(search_marker) == 1, f"search/themes overlay missing or duplicated: {relative}")
+    search_ui = (telegram / "submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/AyuSettingsController.swift").read_text(encoding="utf-8")
+    require("ayuSearchEntries" in search_ui and "searchEntryId" in search_ui and "AyuAdsSettings.localChatThemes" in search_ui, "settings search/theme toggle not wired")
+    local_apply = (telegram / "submodules/TelegramUI/Sources/Chat/ChatControllerThemeManagement.swift").read_text(encoding="utf-8")
+    require(local_apply.index("if localThemes {") < local_apply.index("context.engine.themes.setChatTheme("), "local theme must bypass server mutation")
+
     print("=== Verify network enhancements ===", flush=True)
     for relative in (
         "submodules/TelegramCore/Sources/Network/MultipartUpload.swift",
@@ -96,6 +112,7 @@ def main() -> None:
     require("ProxyServersStatuses" in network_helper and "skipAutomaticProxy" in network_helper, "native proxy monitor or VPN guard missing")
     require("URLSessionConfiguration.ephemeral" in network_helper and 'url.scheme?.lowercased() == "https"' in network_helper, "proxy feed privacy guard missing")
     require("latest == observed" in network_helper, "manual proxy change protection missing")
+    require("https://tgmtproxy.github.io/mtproxy/proxies.txt" in network_helper and "configuredSource.isEmpty" in network_helper and "result.shuffled()" in network_helper, "default MTProxy feed/rotation missing")
     require("showUserId" in network_helper and "registrationMonth" not in network_helper, "profile ID setting or registration removal missing")
     profile = (telegram / "submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoProfileItems.swift").read_text(encoding="utf-8")
     require("AyuNetworkSettings.enabled(.showUserId)" in profile and "Дата регистрации" not in profile, "profile ID row missing or old date remains")

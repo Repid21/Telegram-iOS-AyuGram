@@ -21,6 +21,8 @@ public enum AyuNetworkSettings {
         UserDefaults.standard.set(value, forKey: prefix + option.rawValue)
     }
 
+    public static let defaultSource = "https://tgmtproxy.github.io/mtproxy/proxies.txt"
+
     public static var source: String {
         return UserDefaults.standard.string(forKey: prefix + "source") ?? ""
     }
@@ -66,8 +68,8 @@ public enum AyuNetworkSettings {
 
 private func ayuProxyCandidates(_ text: String) -> [ProxyServerSettings] {
     var result: [ProxyServerSettings] = []
-    for token in text.components(separatedBy: .whitespacesAndNewlines).prefix(300) {
-        guard result.count < 12 else { break }
+    for token in text.components(separatedBy: .whitespacesAndNewlines).prefix(8192) {
+        guard result.count < 1000 else { break }
         let value = token.replacingOccurrences(of: "&amp;", with: "&")
         guard let url = URLComponents(string: value) else { continue }
         let isTelegram = (url.scheme == "https" && url.host?.lowercased() == "t.me" && url.path == "/proxy") ||
@@ -86,14 +88,17 @@ private func ayuProxyCandidates(_ text: String) -> [ProxyServerSettings] {
         let server = ProxyServerSettings(host: host, port: port, connection: .mtp(secret: parsed.serialize()))
         if !result.contains(server) { result.append(server) }
     }
-    return result
+    // Rotate through the feed instead of repeatedly probing its first entries.
+    return Array(result.shuffled().prefix(12))
 }
 
-// Only fetch an explicitly configured HTTPS list, without cookies/account data.
+// Fetch the built-in or user-configured HTTPS list, without cookies/account data.
 // Format: one t.me/proxy or tg://proxy link per line.
 private func ayuDiscoverProxies() -> Signal<[ProxyServerSettings], NoError> {
+    let configuredSource = AyuNetworkSettings.source
+    let source = configuredSource.isEmpty ? AyuNetworkSettings.defaultSource : configuredSource
     guard !AyuNetworkSettings.skipAutomaticProxy,
-          let url = URL(string: AyuNetworkSettings.source), url.scheme?.lowercased() == "https",
+          let url = URL(string: source), url.scheme?.lowercased() == "https",
           url.host != nil, url.user == nil, url.password == nil else {
         return .single([])
     }
@@ -160,7 +165,7 @@ func ayuManagedAutoProxy(accountManager: AccountManager<TelegramAccountManagerTy
             return ayuDiscoverProxies()
             |> mapToSignal { discovered -> Signal<(ProxySettings, [ProxyServerSettings: ProxyServerStatus]), NoError> in
                 if AyuNetworkSettings.skipAutomaticProxy { return .complete() }
-                var candidates = Array(current.servers.prefix(12))
+                var candidates = Array(current.servers.prefix(7))
                 if let active = current.activeServer, !candidates.contains(active) { candidates.insert(active, at: 0) }
                 for candidate in discovered where !candidates.contains(candidate) {
                     if candidates.count >= 20 { break }
@@ -168,7 +173,12 @@ func ayuManagedAutoProxy(accountManager: AccountManager<TelegramAccountManagerTy
                 }
                 if candidates.isEmpty { return .complete() }
                 let statuses = ProxyServersStatuses(network: network, servers: .single(candidates))
+                let latest = Atomic<[ProxyServerSettings: ProxyServerStatus]>(value: [:])
                 return statuses.statuses()
+                |> map { values in
+                    _ = latest.swap(values)
+                    return values
+                }
                 |> filter { values in
                     return candidates.allSatisfy { candidate in
                         guard let status = values[candidate] else { return false }
@@ -177,7 +187,11 @@ func ayuManagedAutoProxy(accountManager: AccountManager<TelegramAccountManagerTy
                     }
                 }
                 |> take(1)
-                |> timeout(18.0, queue: timeoutQueue, alternate: .single([:]))
+                |> timeout(18.0, queue: timeoutQueue, alternate: Signal { subscriber in
+                    subscriber.putNext(latest.with { $0 })
+                    subscriber.putCompletion()
+                    return EmptyDisposable
+                })
                 |> map { (current, $0) }
             }
         }
