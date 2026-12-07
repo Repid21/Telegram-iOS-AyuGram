@@ -42,6 +42,7 @@ def main() -> None:
         "apply_ayu_media_expiry.py",
         "apply_ayu_persistent_deleted.py",
         "apply_ayu_settings_search.py",
+        "apply_ayu_appearance.py",
     )
     for name in patchers:
         py_compile.compile(str(workspace / name), doraise=True)
@@ -96,6 +97,17 @@ def main() -> None:
     require("ayuSearchEntries" in search_ui and "searchEntryId" in search_ui and "AyuAdsSettings.localChatThemes" in search_ui, "settings search/theme toggle not wired")
     local_apply = (telegram / "submodules/TelegramUI/Sources/Chat/ChatControllerThemeManagement.swift").read_text(encoding="utf-8")
     require(local_apply.index("if localThemes {") < local_apply.index("context.engine.themes.setChatTheme("), "local theme must bypass server mutation")
+
+    print("=== Verify custom appearance ===", flush=True)
+    from apply_ayu_appearance import PATCHES as appearance_patches, MARK as appearance_marker
+    run(sys.executable, str(workspace / "apply_ayu_appearance.py"), str(telegram))
+    run(sys.executable, str(workspace / "apply_ayu_appearance.py"), str(telegram))
+    for relative in appearance_patches:
+        require((telegram / relative).read_text(encoding="utf-8").count(appearance_marker) == 1, f"appearance overlay missing/duplicated: {relative}")
+    editor = (telegram / next(iter(appearance_patches))).read_text(encoding="utf-8")
+    require(editor.index("AyuAdsSettings.setVisualAppearance(") < editor.index("} else if !component.context.isPremium"), "appearance must bypass Premium paywall")
+    require(editor.index("AyuAdsSettings.setVisualAppearance(") < editor.index("self.commitBuy()", editor.index("private func applySettings()")), "appearance must not purchase gifts")
+    require("Кастомное оформление" in search_ui and "Кастомные темы чатов (локально)" not in search_ui, "appearance label not updated")
 
     print("=== Verify network enhancements ===", flush=True)
     for relative in (

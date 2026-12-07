@@ -53,9 +53,9 @@ def settings(s):
     s = once(s, "        updatePremiumIcons: @escaping (Bool) -> Void,", "        updatePremiumIcons: @escaping (Bool) -> Void,\n        updateLocalChatThemes: @escaping (Bool) -> Void,")
     s = once(s, "        self.updatePremiumIcons = updatePremiumIcons", "        self.updatePremiumIcons = updatePremiumIcons\n        self.updateLocalChatThemes = updateLocalChatThemes")
     s = once(s, "        case let .premiumIcons(value):", """        case .localThemesInfo:
-            return ItemListTextItem(presentationData: presentationData, text: .markdown("Включи и выбери тему в меню нужного чата. Она видна только на этом устройстве. Выключение возвращает серверное оформление."), sectionId: self.section)
+            return ItemListTextItem(presentationData: presentationData, text: .markdown("Настраивай темы, личные цвета и значки в разделе «Оформление» или в меню чата."), sectionId: self.section)
         case let .localChatThemes(value):
-            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: "Кастомные темы чатов (локально)", value: value, sectionId: self.section, style: .blocks, updated: { arguments.updateLocalChatThemes($0) })
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: "Кастомное оформление", value: value, sectionId: self.section, style: .blocks, updated: { arguments.updateLocalChatThemes($0) })
         case let .premiumIcons(value):""")
     s = once(s, "            .localVoiceTranscription(snapshot.localVoiceTranscription)", "            .localVoiceTranscription(snapshot.localVoiceTranscription),\n            .localChatThemes(AyuAdsSettings.localChatThemes),\n            .localThemesInfo")
     s = once(s, "        updateUnlimitedPins: { value in", """        updateLocalChatThemes: { value in
@@ -70,7 +70,7 @@ def settings(s):
     index = [
         ("ghost", "Режим призрака", [(1,"Режим призрака","ghost невидимка"),(2,"Не читать сообщения","прочитано галочки"),(3,"Анонимный просмотр историй","сторис stories"),(4,"Скрывать онлайн","статус online"),(5,"Скрывать «печатает…»","typing"),(6,"Онлайн на 0,2 с при отправке","импульс")]),
         ("messages","Сообщения",[(21,"Сохранять удалённые сообщения","удаление антиdelete"),(22,"Показывать метку удаления","удаленные"),(23,"Стиль метки","удаленные"),(24,"Цвет метки","удаленные"),(25,"Очистить метки удалённых","удаление"),(41,"Сохранять историю изменений","редактирование edit history"),(42,"Очистить историю изменений","редактирование"),(46,"Повторно открывать одноразовые фото","медиа просмотр")]),
-        ("premium","Клиентский Premium",[(51,"Отключить рекламу","adblock ads"),(52,"Разблокировать Premium-иконки","значки icon"),(53,"Расшифровка голосовых","транскрипция voice"),(54,"Кастомные темы чатов (локально)","кастомные темы оформление обои theme")]),
+        ("premium","Клиентский Premium",[(51,"Отключить рекламу","adblock ads"),(52,"Разблокировать Premium-иконки","значки icon"),(53,"Расшифровка голосовых","транскрипция voice"),(54,"Кастомное оформление","кастомные темы оформление обои личные цвета цвет имени профиль theme")]),
         ("chats","Чаты",[(61,"Безлимитные закрепы","закрепления pin")]),
         ("network","Сеть и браузер",[(1,"Ускорить скачивание","загрузка download"),(2,"Ускорить отправку","upload загрузка"),(11,"Блокировать рекламу в браузере","adblock"),(21,"Искать и подключать прокси","MTProxy MTProto proxy"),(22,"Не подключать прокси при VPN","VPN"),(24,"Источник MTProxy","список прокси url"),(25,"Сохранённые прокси","proxy"),(31,"Показывать ID пользователя","user id профиль")]),
     ]
@@ -178,7 +178,7 @@ def picker(s):
             if self.selectedTheme""")
     s = once(s, "        private func primaryButtonTitle(strings: PresentationStrings) -> String {\n            switch", """        private func primaryButtonTitle(strings: PresentationStrings) -> String {
             if self.component?.localOnly == true {
-                return self.selectedTheme == nil ? "Сбросить локальную тему" : "Применить только у себя"
+                return self.selectedTheme == nil ? "Сбросить тему" : "Применить"
             }
             switch""")
     s = once(s, "            if case let .gift(gift, _) = self.selectedTheme, case let .unique(uniqueGift) = gift, let themePeerId", "            if component.localOnly {\n                proceed()\n                return\n            }\n            if case let .gift(gift, _) = self.selectedTheme, case let .unique(uniqueGift) = gift, let themePeerId")

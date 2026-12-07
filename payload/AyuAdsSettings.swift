@@ -1,4 +1,5 @@
 import Foundation
+import Postbox
 import SwiftSignalKit
 
 /// Client-side Premium helpers for the AyuGram iOS fork.
@@ -80,4 +81,73 @@ public enum AyuAdsSettings {
         }
         notifyLocalThemeChanged()
     }
+    // Visual overrides never replace the account's server-backed Postbox data.
+    private struct VisualAppearance: Codable {
+        let nameColorRaw: Int32?
+        let collectible: PeerCollectibleColor?
+        let profileColorRaw: Int32?
+        let replyFileId: Int64?
+        let backgroundFileId: Int64?
+        let emojiStatus: PeerEmojiStatus?
+    }
+
+    private static let visualAppearanceKey = "com.nomadvorga.telegram.ayu.visualAppearance.v1"
+    private static let visualAppearances = Atomic<[String: VisualAppearance]>(value: {
+        guard let data = UserDefaults.standard.data(forKey: visualAppearanceKey) else { return [:] }
+        return (try? JSONDecoder().decode([String: VisualAppearance].self, from: data)) ?? [:]
+    }())
+
+    public static var appearanceChanged: Signal<Int, NoError> {
+        return localThemeRevision.get()
+    }
+
+    public static func setVisualAppearance(account: Int64, nameColor: PeerColor, profileColor: PeerNameColor?, replyFileId: Int64?, backgroundFileId: Int64?, emojiStatus: PeerEmojiStatus?) {
+        let rawColor: Int32?
+        let collectible: PeerCollectibleColor?
+        switch nameColor {
+        case let .preset(color):
+            rawColor = color.rawValue
+            collectible = nil
+        case let .collectible(color):
+            rawColor = nil
+            collectible = color
+        }
+        let appearance = VisualAppearance(nameColorRaw: rawColor, collectible: collectible, profileColorRaw: profileColor?.rawValue, replyFileId: replyFileId, backgroundFileId: backgroundFileId, emojiStatus: emojiStatus)
+        let snapshot = visualAppearances.modify { state in
+            var state = state
+            state[String(account)] = appearance
+            return state
+        }
+        if let data = try? JSONEncoder().encode(snapshot) {
+            UserDefaults.standard.set(data, forKey: visualAppearanceKey)
+        }
+        notifyLocalThemeChanged()
+    }
+
+    private static func styledUser(_ user: TelegramUser, account: Int64) -> TelegramUser {
+        guard localChatThemes, user.id.toInt64() == account,
+              let appearance = visualAppearances.with({ $0[String(account)] }) else { return user }
+        let color: PeerColor
+        if let collectible = appearance.collectible {
+            color = .collectible(collectible)
+        } else {
+            color = .preset(PeerNameColor(rawValue: appearance.nameColorRaw ?? 0))
+        }
+        return user.withUpdatedNameColor(color)
+            .withUpdatedProfileColor(appearance.profileColorRaw.map { PeerNameColor(rawValue: $0) })
+            .withUpdatedBackgroundEmojiId(appearance.replyFileId)
+            .withUpdatedProfileBackgroundEmojiId(appearance.backgroundFileId)
+            .withUpdatedEmojiStatus(appearance.emojiStatus)
+    }
+
+    public static func displayPeer(_ peer: EnginePeer?, account: Int64) -> EnginePeer? {
+        guard case let .user(user)? = peer else { return peer }
+        return .user(styledUser(user, account: account))
+    }
+
+    public static func displayRawPeer(_ peer: Peer?, account: Int64) -> Peer? {
+        guard let user = peer as? TelegramUser else { return peer }
+        return styledUser(user, account: account)
+    }
+
 }
